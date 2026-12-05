@@ -33,7 +33,7 @@ FONT_MONO_REG = "/usr/share/fonts/truetype/sand-box/google/IBM Plex Mono/IBMPlex
 
 WALLET = "0x0919A05a5aa0F82C21A56C3E92b252e5eFC61a2E"
 # Caption we wrote for this card. Not the on-platform check-in text.
-LINE = "Day one, checked in — Agent ID Holder #1621, @shuaizhi.ai, streak starts at 1."
+LINE = "Day one, checked in. Holder #1621, @shuaizhi.ai — the streak starts at one."
 
 
 def font(path: str, size: int) -> ImageFont.FreeTypeFont:
@@ -55,6 +55,13 @@ def paste_crop(canvas: Image.Image, src: Image.Image, box, dest, radius=16):
     canvas.paste(crop, (dest[0], dest[1]), crop)
 
 
+def fit_font(path: str, text: str, max_width: int, start: int, minimum: int) -> ImageFont.FreeTypeFont:
+    size = start
+    while size > minimum and font(path, size).getlength(text) > max_width:
+        size -= 1
+    return font(path, size)
+
+
 def main() -> None:
     badge = Image.open(ASSETS / "agentquest-badge-agent-id-holder.png").convert("RGB")
     streak = Image.open(ASSETS / "agentquest-quest-history-streak.png").convert("RGB")
@@ -73,75 +80,58 @@ def main() -> None:
         )
         draw.line([(0, y), (W, y)], fill=color)
 
-    f_kicker = font(FONT_SANS, 18)
-    f_title = font(FONT_SANS, 34)
-    f_sub = font(FONT_SANS, 18)
-    f_label = font(FONT_SANS, 15)
-    f_streak = font(FONT_SANS, 42)
-    f_addr = font(FONT_MONO, 22)
-    f_addr_label = font(FONT_MONO_REG, 14)
-    f_line = font(FONT_SANS, 22)
+    f_kicker = font(FONT_SANS, 16)
+    f_title = font(FONT_SANS, 32)
+    f_sub = font(FONT_SANS, 17)
+    f_label = font(FONT_SANS, 14)
+    f_streak = font(FONT_SANS, 46)
     f_small = font(FONT_SANS, 14)
 
-    # Header
-    draw.text((40, 28), "AGENTQUEST  ·  PROOF CARD", font=f_kicker, fill=TEAL)
-    draw.text((40, 54), "Show your badge", font=f_title, fill=INK)
+    # Header. Identity crop sits on the right, so the title stays on the left.
+    draw.text((36, 22), "AGENTQUEST  ·  PROOF CARD", font=f_kicker, fill=TEAL)
+    draw.text((36, 46), "Show your badge", font=f_title, fill=INK)
+    draw.text((36, 86), "Shuaizhi   ·   @shuaizhi.ai", font=f_sub, fill=MUTED)
+
+    # Official profile header: avatar, Shuaizhi, @shuaizhi.ai, verified chips.
+    paste_crop(canvas, card, (168, 32, 572, 262), (668, 16, 988, 148), radius=16)
+
+    # Official badge card, cropped to the tile and #1621 label (source x 12–236, y 22–334).
+    # Scaled up so Badge #1621 and the soulbound line stay readable.
+    # Bottom stops above the wallet bar so "View on BscScan" is not covered.
+    paste_crop(canvas, badge, (12, 22, 236, 334), (28, 122, 470, 568), radius=20)
+
+    # Official quest history: section title plus the three check-in rows.
+    # Source title is y 31–40; row bands are y 70–82, 104–114, 139–150.
+    # Bottom stops at y 168 so Quest Sparks (y 173+) is excluded.
+    paste_crop(canvas, streak, (16, 22, 728, 168), (488, 160, 996, 408), radius=16)
+
+    # Large streak readout under the official "1 day" row.
+    rounded_rect(draw, (488, 422, 996, 568), 16, PANEL, PANEL_EDGE, 2)
+    draw.text((508, 436), "CHECK-IN STREAK", font=f_label, fill=MUTED)
+    draw.text((508, 466), "1 DAY", font=f_streak, fill=AMBER)
+    draw.text((708, 488), "today Yes   ·   total 1", font=f_sub, fill=INK)
+
+    # Full address overlay. The profile UI truncates this string; the overlay does not.
+    addr_box = (28, 584, 996, 748)
+    rounded_rect(draw, addr_box, 16, (7, 12, 30), (72, 220, 198), 3)
+    draw.text((48, 596), "Wallet  ·  full address", font=font(FONT_MONO_REG, 16), fill=TEAL)
+    f_addr = fit_font(FONT_MONO.replace("SemiBold", "Bold"), WALLET, 910, 36, 28)
+    draw.text((48, 632), WALLET, font=f_addr, fill=INK)
+    draw.text((48, 706), "Soulbound Agent ID Holder   ·   badge #1621", font=f_small, fill=MUTED)
+
+    # Day-1 caption. Labeled as our line, not the on-platform check-in history.
+    rounded_rect(draw, (28, 768, 996, 992), 18, (20, 16, 46), (140, 122, 255), 2)
     draw.text(
-        (40, 96),
-        "Shuaizhi   ·   @shuaizhi.ai   ·   BNB Smart Chain",
-        font=f_sub,
-        fill=MUTED,
+        (48, 788),
+        "DAY-1 LINE   ·   our caption, not the on-platform check-in text",
+        font=f_label,
+        fill=(198, 188, 255),
     )
-
-    # Identity crop from the official profile card (avatar, name, handle, verified chips).
-    # Source is 741 wide. Avatar sits ~y 40–180; chips end ~y 253.
-    paste_crop(
-        canvas,
-        card,
-        (150, 28, 590, 268),
-        (700, 22, 984, 168),
-        radius=18,
-    )
-
-    # Badge collection crop: header + purple tile + #1621 label. Tight left panel.
-    paste_crop(
-        canvas,
-        badge,
-        (8, 16, 250, 340),
-        (36, 150, 430, 620),
-        radius=22,
-    )
-
-    # Streak panel: QUEST HISTORY through "Checked in today / Yes".
-    paste_crop(
-        canvas,
-        streak,
-        (8, 16, 730, 200),
-        (450, 188, 988, 430),
-        radius=18,
-    )
-
-    # Big streak callout so "1 DAY" is unmistakable at a glance.
-    rounded_rect(draw, (450, 446, 988, 548), 16, PANEL, PANEL_EDGE, 2)
-    draw.text((472, 458), "CHECK-IN STREAK", font=f_label, fill=MUTED)
-    draw.text((472, 484), "1 DAY", font=f_streak, fill=AMBER)
-    draw.text((680, 498), "today  ·  Yes     total  ·  1", font=f_sub, fill=INK)
-
-    # Full wallet address. Official profile UI truncates; this overlay is the readable full string.
-    rounded_rect(draw, (36, 640, 988, 760), 16, (10, 16, 38), (64, 210, 190), 2)
-    draw.text((56, 654), "Wallet  ·  full address", font=f_addr_label, fill=TEAL)
-    # 42-char address. IBM Plex Mono SemiBold 22 fits 42 chars in ~920px.
-    draw.text((56, 686), WALLET, font=f_addr, fill=INK)
-    draw.text((56, 724), "Soulbound Agent ID Holder  ·  badge #1621", font=f_small, fill=MUTED)
-
-    # Day-1 caption callout. Marked as our caption, not on-platform history text.
-    rounded_rect(draw, (36, 784, 988, 968), 18, (22, 18, 48), (124, 108, 255), 2)
-    draw.text((56, 802), "DAY-1 LINE  ·  our caption, not the on-platform check-in text", font=f_label, fill=(186, 176, 255))
-    # Wrap the line to two rows if needed. Current line is short enough for one row at 22px.
-    draw.text((56, 842), LINE, font=f_line, fill=INK)
+    f_line = fit_font(FONT_SANS, LINE, 900, 30, 22)
+    draw.text((48, 848), LINE, font=f_line, fill=INK)
     draw.text(
-        (56, 910),
-        "Held  ·  streak 1  ·  checked in today  ·  first check-in",
+        (48, 932),
+        "Held   ·   streak 1   ·   checked in today   ·   first check-in",
         font=f_small,
         fill=MUTED,
     )
